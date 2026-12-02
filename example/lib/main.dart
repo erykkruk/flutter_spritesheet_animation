@@ -67,6 +67,8 @@ class _BackpackDemoState extends State<BackpackDemo> {
     autoPlay: true,
     loop: true,
   );
+  bool _flipX = false;
+  bool _flipY = false;
 
   @override
   void initState() {
@@ -98,6 +100,8 @@ class _BackpackDemoState extends State<BackpackDemo> {
                 controller: _controller,
                 width: 200,
                 height: 200,
+                flipX: _flipX,
+                flipY: _flipY,
               ),
               const SizedBox(height: 16),
               Text(
@@ -201,6 +205,25 @@ class _BackpackDemoState extends State<BackpackDemo> {
                         onSelected: (_) => _controller.mode = mode,
                       ),
                     ),
+                ],
+              ),
+              const SizedBox(height: 8),
+
+              // Mirroring
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  FilterChip(
+                    label: const Text('flipX'),
+                    selected: _flipX,
+                    onSelected: (value) => setState(() => _flipX = value),
+                  ),
+                  const SizedBox(width: 8),
+                  FilterChip(
+                    label: const Text('flipY'),
+                    selected: _flipY,
+                    onSelected: (value) => setState(() => _flipY = value),
+                  ),
                 ],
               ),
 

@@ -1,3 +1,16 @@
+## 1.4.0
+
+- Added `flipX` and `flipY` to `SpriteAnimation.grid` and
+  `SpriteAnimation.atlas` (default `false`, unchanged behaviour). They mirror
+  the sprite in place, e.g. to face a character left with right-facing art,
+  without a `Transform` wrapper. Changing them repaints a paused animation.
+- Added `useOriginalSize` to `SpriteAnimation.atlas` (default `false`,
+  unchanged behaviour). Trimmed atlas frames (TexturePacker's default,
+  Aseprite with "Trim") are then laid out inside their original
+  `sourceSize` at their `spriteSourceSize` offset, so the animation no longer
+  jumps and rescales from frame to frame. Frames without a `sourceSize` and
+  rotated frames are drawn as before.
+
 ## 1.3.1
 
 - No analyzer warnings on Flutter 3.50, which deprecates `package:flutter/material.dart`. Files that use no Material widgets now import `package:flutter/widgets.dart`. Files that use Material widgets keep the old import with an ignore comment, because its replacement `material_ui` requires Flutter 3.47 or newer. No API or behaviour changes, and the minimum SDK stays the same.

@@ -45,8 +45,11 @@ class SpriteAnimation extends StatefulWidget {
     this.fit = BoxFit.contain,
     this.width,
     this.height,
+    this.flipX = false,
+    this.flipY = false,
   }) : atlas = null,
-       animation = null;
+       animation = null,
+       useOriginalSize = false;
 
   /// Creates an atlas-based sprite animation.
   ///
@@ -69,6 +72,9 @@ class SpriteAnimation extends StatefulWidget {
     this.fit = BoxFit.contain,
     this.width,
     this.height,
+    this.flipX = false,
+    this.flipY = false,
+    this.useOriginalSize = false,
   }) : columns = null,
        rows = null,
        frameCount = null;
@@ -136,6 +142,37 @@ class SpriteAnimation extends StatefulWidget {
 
   /// Fixed height. If null, sizes to parent constraints.
   final double? height;
+
+  /// Mirrors the sprite horizontally, e.g. to face a character left with
+  /// right-facing art.
+  ///
+  /// The sprite is mirrored in place: it keeps the position and size it has
+  /// unflipped. Changing it repaints immediately, also while paused.
+  final bool flipX;
+
+  /// Mirrors the sprite vertically.
+  ///
+  /// The sprite is mirrored in place: it keeps the position and size it has
+  /// unflipped. Changing it repaints immediately, also while paused.
+  final bool flipY;
+
+  /// Lays out trimmed atlas frames inside their original, untrimmed size
+  /// (atlas mode only, always false in grid mode).
+  ///
+  /// Exporters such as TexturePacker (by default) and Aseprite (with "Trim")
+  /// cut the transparent border off each frame and record the original size
+  /// (`sourceSize`) and where the trimmed pixels sat in it
+  /// (`spriteSourceSize`). By default each trimmed frame is fitted on its
+  /// own, so an animation whose frames were trimmed differently jumps and
+  /// changes scale from frame to frame.
+  ///
+  /// When true, [fit] is applied to the original size and every frame is
+  /// drawn at its recorded offset within it, so the animation stays in place
+  /// exactly as it was drawn. Frames without a `sourceSize` and rotated
+  /// frames are drawn as before.
+  ///
+  /// Defaults to false, which keeps the behaviour of earlier versions.
+  final bool useOriginalSize;
 
   /// Whether this is a grid-based animation.
   bool get isGrid => columns != null && rows != null;
@@ -409,6 +446,9 @@ class _SpriteAnimationState extends State<SpriteAnimation>
         blendMode: widget.blendMode,
         filterQuality: widget.filterQuality,
         fit: widget.fit,
+        flipX: widget.flipX,
+        flipY: widget.flipY,
+        useOriginalSize: widget.useOriginalSize,
       ),
     );
   }
@@ -434,6 +474,9 @@ class _SpritePainter extends CustomPainter {
     required this.blendMode,
     required this.filterQuality,
     required this.fit,
+    required this.flipX,
+    required this.flipY,
+    required this.useOriginalSize,
   }) : super(repaint: controller);
 
   final ui.Image image;
@@ -443,6 +486,9 @@ class _SpritePainter extends CustomPainter {
   final BlendMode blendMode;
   final FilterQuality filterQuality;
   final BoxFit fit;
+  final bool flipX;
+  final bool flipY;
+  final bool useOriginalSize;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -460,17 +506,53 @@ class _SpritePainter extends CustomPainter {
       return;
     }
 
-    final fittedSizes = applyBoxFit(
-      fit,
-      Size(srcRect.width, srcRect.height),
-      size,
-    );
-    final destinationRect = Alignment.center.inscribe(
+    final sourceSize = useOriginalSize && frameData != null
+        ? frameData.sourceSize
+        : null;
+    final layoutsInOriginalSize =
+        sourceSize != null &&
+        !frameData!.rotated &&
+        sourceSize.width > 0 &&
+        sourceSize.height > 0;
+
+    final layoutSize = layoutsInOriginalSize
+        ? sourceSize
+        : Size(srcRect.width, srcRect.height);
+    final fittedSizes = applyBoxFit(fit, layoutSize, size);
+    final layoutRect = Alignment.center.inscribe(
       fittedSizes.destination,
       Offset.zero & size,
     );
 
-    canvas.drawImageRect(image, srcRect, destinationRect, spritePaint);
+    final Rect destinationRect;
+    if (layoutsInOriginalSize) {
+      final scaleX = layoutRect.width / sourceSize.width;
+      final scaleY = layoutRect.height / sourceSize.height;
+      destinationRect = Rect.fromLTWH(
+        layoutRect.left + frameData.offset.dx * scaleX,
+        layoutRect.top + frameData.offset.dy * scaleY,
+        srcRect.width * scaleX,
+        srcRect.height * scaleY,
+      );
+    } else {
+      destinationRect = layoutRect;
+    }
+
+    if (!flipX && !flipY) {
+      canvas.drawImageRect(image, srcRect, destinationRect, spritePaint);
+      return;
+    }
+
+    // Mirror around the layout box, not the drawn rect, so a trimmed frame
+    // lands where its untrimmed counterpart would after flipping.
+    final center = layoutRect.center;
+    canvas
+      ..save()
+      ..translate(center.dx, center.dy)
+      ..scale(flipX ? -1 : 1, flipY ? -1 : 1)
+      ..translate(-center.dx, -center.dy)
+      ..drawImageRect(image, srcRect, destinationRect, spritePaint)
+      ..restore();
   }
 
   /// Only called when build() runs (image/config change) — NOT per frame.
@@ -480,6 +562,9 @@ class _SpritePainter extends CustomPainter {
       image != oldDelegate.image ||
       gridRects != oldDelegate.gridRects ||
       fit != oldDelegate.fit ||
+      flipX != oldDelegate.flipX ||
+      flipY != oldDelegate.flipY ||
+      useOriginalSize != oldDelegate.useOriginalSize ||
       // spritePaint is the same reused object in both delegates, so its
       // settings have to be compared through these copies.
       blendMode != oldDelegate.blendMode ||
