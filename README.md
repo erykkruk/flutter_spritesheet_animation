@@ -16,12 +16,14 @@ Lightweight spritesheet animation widget for Flutter. Supports grid-based and JS
 - Configurable FPS, looping, blend mode, box fit
 - Speed multiplier that also works on atlas animations with per-frame durations
 - Fixed repeat counts with per-cycle callbacks
+- `flipX` / `flipY` to mirror a sprite in place (face left or right)
+- Trim-aware rendering for trimmed atlas frames (`useOriginalSize`)
 
 ## Installation
 
 ```yaml
 dependencies:
-  flutter_spritesheet_animation: ^1.2.0
+  flutter_spritesheet_animation: ^1.4.0
 ```
 
 ## Usage
@@ -58,6 +60,43 @@ SpriteAnimation.atlas(
   height: 128,
 )
 ```
+
+### Flipping
+
+Mirror a sprite with `flipX` / `flipY` instead of wrapping it in a
+`Transform`. The sprite keeps its position and size, so a character can turn
+around without drawing a second, left-facing sheet:
+
+```dart
+SpriteAnimation.atlas(
+  image: AssetImage('assets/hero.png'),
+  atlas: atlas,
+  animation: 'walk',
+  flipX: facingLeft, // turn around without a second sheet
+  filterQuality: FilterQuality.none, // crisp pixel art
+)
+```
+
+### Trimmed atlas frames
+
+TexturePacker (by default) and Aseprite (with "Trim") cut the transparent
+border off every frame and store the original frame size (`sourceSize`) plus
+where the trimmed pixels sat in it (`spriteSourceSize`). By default each
+frame is fitted on its own, so frames that were trimmed differently jump
+around and change scale. Set `useOriginalSize` to lay every frame out in its
+original size instead:
+
+```dart
+SpriteAnimation.atlas(
+  image: AssetImage('assets/hero.png'),
+  atlas: atlas,
+  useOriginalSize: true,
+)
+```
+
+`fit` then applies to the original frame size, and flipping mirrors within
+it. Frames without a `sourceSize` and rotated frames are drawn as before.
+It defaults to `false` to keep the behaviour of earlier versions.
 
 ### Controller
 
@@ -217,6 +256,9 @@ Optimized for smooth 60fps animation rendering:
 | `fit` | `BoxFit` | contain | How sprite fits in bounds |
 | `width` | `double?` | - | Fixed width |
 | `height` | `double?` | - | Fixed height |
+| `flipX` | `bool` | false | Mirror horizontally in place |
+| `flipY` | `bool` | false | Mirror vertically in place |
+| `useOriginalSize` | `bool` | false | Lay out trimmed frames in their original size (atlas mode) |
 | `controller` | `SpriteAnimationController?` | - | External controller |
 | `onFrame` | `ValueChanged<int>?` | - | Frame change callback |
 | `onComplete` | `VoidCallback?` | - | Completion callback |
