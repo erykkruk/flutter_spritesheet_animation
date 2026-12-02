@@ -1,6 +1,8 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+// package:material_ui needs Flutter 3.47+, so keep material.dart for older SDKs.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_spritesheet_animation/flutter_spritesheet_animation.dart';
 import 'package:flutter_test/flutter_test.dart';
